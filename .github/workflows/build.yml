@@ -2,7 +2,6 @@ name: APK bauen & Web-App veröffentlichen
 
 on:
   push:
-    branches: [main]
     paths-ignore: ['**.md']
   workflow_dispatch:
 
@@ -22,7 +21,7 @@ jobs:
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: "8.9"
+          gradle-version: "8.11.1"
       - name: APK bauen
         run: gradle -p android assembleDebug --no-daemon
       - name: APK umbenennen
@@ -32,15 +31,17 @@ jobs:
           name: Fokusfreund-APK
           path: Fokusfreund.apk
       - name: Release mit APK veröffentlichen
+        if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.${{ github.run_number }}
-          name: Fokusfreund 1.0.${{ github.run_number }}
+          tag_name: v2.0.${{ github.run_number }}
+          name: Fokusfreund 2.0.${{ github.run_number }}
           body: "APK zum Installieren auf Android: **Fokusfreund.apk** unten herunterladen und öffnen."
           files: Fokusfreund.apk
           make_latest: true
 
   pages:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     # Braucht einmalig: Settings → Pages → Source „GitHub Actions“
     continue-on-error: true
