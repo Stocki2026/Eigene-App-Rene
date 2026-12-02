@@ -75,5 +75,31 @@ Sammelliste. Nichts davon ist versprochen – abhaken, was gebaut werden soll.
 - [ ] **Erklär-Tour** beim ersten Start (3 Bildschirme, überspringbar)
 - [ ] Englische Version
 
+## 10. Nothing Phone (3a) – Besonderheiten
+Zielgerät: Nothing Phone (3a), Nothing OS 4.0 auf Android 16 (ausgeliefert mit Android 15 / Nothing OS 3.1).
+
+**Chancen**
+- [ ] ⭐🔧 **Timer auf den Glyph-Leuchten**: Nothing OS 4 zeigt „Live Updates“ von Android 16 als *Glyph Progress* auf den Rück-LEDs.
+      Läuft der Timer als Live-Update-Benachrichtigung mit Fortschritt, sieht man die verbleibende Zeit am Leuchtstreifen –
+      **Handy umgedreht auf dem Tisch = ablenkungsfrei fokussieren und trotzdem Zeit sehen.** Passt perfekt zu ADHS.
+      Braucht kein Nothing-SDK, nur die normale Android-16-API (`Notification.ProgressStyle`, „promoted ongoing“).
+- [ ] 🔧 **Status-Chip oben**: dieselbe Live-Update-Benachrichtigung erscheint als Countdown-Chip in der Statusleiste und auf dem Sperrbildschirm.
+- [ ] 🔧 **Essential Key** (Taste unter dem Power-Knopf): speichert in „Essential Space“, nicht in fremde Apps.
+      Stattdessen: Fokusfreund als **Teilen-Ziel**, damit man aus Essential Space Notizen in „Kopf leeren“ schicken kann.
+      Laut Berichten soll die Taste ab Nothing OS 5.1 umbelegbar werden – dann neu prüfen.
+- [ ] 🔧 **Optik im Nothing-Stil**: optionales Design mit Punktraster-Schrift (wie die Nothing-Widgets), Schwarz/Weiß + ein Rot – passt zufällig schon zum Fokusfreund-Rot.
+- [ ] 🔧 **Widget** im Nothing-Look (quadratisch, monochrom) für aktuelle Aufgabe + Timer.
+- [ ] Glyph-Leuchten **direkt** steuern (Glyph Developer Kit): offizielle Unterstützung fürs (3a) ist unklar → erst prüfen, Live Updates sind der sichere Weg.
+
+**Muss beachtet werden**
+- [ ] 🔧 **Themen-/Monochrom-Icon**: Nothing OS stellt Icons gern einfarbig dar. Aktuell nur ein PNG → als Adaptive Icon mit monochromer Ebene anlegen, sonst sieht es im Nothing-Launcher fremd aus.
+- [ ] 🔧 **Ziel-Android auf 16 (API 36) anheben** – Voraussetzung für Live Updates/Glyph Progress.
+      Folge: Android erzwingt dann **Edge-to-Edge** → App muss Kamera-Loch oben und Gestenleiste unten selbst freihalten (Abstände an die WebView durchreichen).
+- [ ] 🔧 **Benachrichtigungs-Erlaubnis** beim ersten Timer-Start fragen (seit Android 13 Pflicht), sonst keine Glyph-/Live-Anzeige.
+- [ ] 🔧 **Genaue Wecker**: Timer-Ende über `AlarmManager` mit `USE_EXACT_ALARM` (für Timer-Apps erlaubt), damit es auch im Akku-Sparmodus pünktlich klingelt.
+- [ ] 🔧 **Zurück-Geste** auf die neue Android-Methode umstellen (vorhersagende Zurück-Geste), die alte ist veraltet.
+- [ ] **120-Hz-Display**: Animationen bleiben flüssig; im Reizarm-Modus trotzdem abschaltbar.
+- [ ] Dunkelmodus: Nothing-Nutzer:innen haben ihn sehr oft an → in der Android-App unbedingt aktivieren.
+
 ---
 Neue Ideen einfach unten anhängen.
