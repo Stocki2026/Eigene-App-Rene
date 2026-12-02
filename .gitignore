@@ -2,4 +2,7 @@ android/.gradle/
 android/build/
 android/app/build/
 *.apk
+*.jks
+*.keystore
+*.b64
 local.properties

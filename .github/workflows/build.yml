@@ -22,10 +22,23 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.11.1"
+      - name: Signatur-Schlüssel einrichten
+        env:
+          KS: ${{ secrets.FF_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KS" ]; then
+            echo "$KS" | base64 -d > "$RUNNER_TEMP/ff.jks"
+            echo "FF_KEYSTORE=$RUNNER_TEMP/ff.jks" >> "$GITHUB_ENV"
+            echo "Fester Schlüssel aktiv"
+          else
+            echo "::warning::Kein Signatur-Schlüssel hinterlegt (Secret FF_KEYSTORE_B64). Updates erfordern dann Deinstallation."
+          fi
       - name: APK bauen
-        run: gradle -p android assembleDebug --no-daemon
+        env:
+          FF_KEY_PASS: ${{ secrets.FF_KEY_PASS }}
+        run: gradle -p android assembleRelease --no-daemon
       - name: APK umbenennen
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk Fokusfreund.apk
+        run: cp android/app/build/outputs/apk/release/app-release.apk Fokusfreund.apk
       - uses: actions/upload-artifact@v4
         with:
           name: Fokusfreund-APK
