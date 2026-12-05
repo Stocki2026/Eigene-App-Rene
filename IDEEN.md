@@ -43,7 +43,7 @@ Sammelliste. [x] = in Version 2.0 umgesetzt.
 - [x] **Überraschungs-Belohnung**: manchmal zufällig Bonus-Funken (wirkt bei ADHS oft stärker als feste Punkte)
 - [x] **Freundliche Serie**: ein verpasster Tag pro Woche kostet die Serie nicht
 - [x] ⭐ **Geschafft-Liste / Wochenrückblick**: alles, was erledigt wurde – auch Kleinkram
-- [ ] **Begleiter-Figur** (Pflanze/Tier), die wächst, wenn man Dinge erledigt
+- [x] **Begleiter-Figur** „Spross“, wächst während jeder Fokus-Runde, guckt traurig bei Abbruch
 - [ ] **Abzeichen** für Meilensteine (erste Woche, 100 Schritte, Steuererklärung …)
 
 ## 6. Schnell erfassen
@@ -57,7 +57,7 @@ Sammelliste. [x] = in Version 2.0 umgesetzt.
 - [x] **Top 3 für heute**: morgens maximal drei Dinge auswählen, Rest ausgeblendet
 - [ ] **Wochen-Ausblick** sehr reduziert (nur Termine + 1 Hauptsache/Tag)
 - [ ] **Kalender-Anbindung** (Google Kalender) – Termine automatisch als Zeitblöcke
-- [ ] **Todoist-Anbindung** – Aufgaben von dort holen
+- [x] **Todoist-Anbindung** – „Jetzt dran“ aus heute + überfällig, Abhaken schließt in Todoist
 - [ ] **Aufgaben automatisch zerlegen lassen** (KI-Vorschlag für Mini-Schritte)
 
 ## 8. Haushalt & Körper

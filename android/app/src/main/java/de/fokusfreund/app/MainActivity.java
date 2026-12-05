@@ -27,7 +27,11 @@ import android.window.OnBackInvokedDispatcher;
 
 import org.json.JSONObject;
 
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 
@@ -218,8 +222,10 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> {
                 try { startForegroundService(i); } catch (Exception ignored) { }
             });
-            Alarms.schedule(MainActivity.this, "timer-end", end, "Zeit ist um",
-                    "Kurz strecken, Wasser trinken, dann weiter.", false);
+            boolean pause = title != null && title.startsWith("Pause");
+            Alarms.schedule(MainActivity.this, "timer-end", end,
+                    pause ? "Pause vorbei" : "Fokus-Runde geschafft",
+                    pause ? "Bereit für die nächste Runde?" : "Erledigt? Kurz in der App antworten, dann 5 Minuten Pause.", false);
         }
 
         @JavascriptInterface
@@ -295,6 +301,50 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void setWarn(boolean on) {
             warn = on;
+        }
+
+        /**
+         * HTTP-Anfrage an Todoist (nur api.todoist.com). Antwort kommt asynchron
+         * über window.ffHttp(id, status, text) zurück. Status 0 = kein Netz.
+         */
+        @JavascriptInterface
+        public void http(String id, String method, String url, String token, String body) {
+            new Thread(() -> {
+                int status = 0;
+                String text = "";
+                HttpURLConnection c = null;
+                try {
+                    if (url == null || !url.startsWith("https://api.todoist.com/")) throw new IllegalArgumentException("host");
+                    c = (HttpURLConnection) new URL(url).openConnection();
+                    c.setConnectTimeout(15000);
+                    c.setReadTimeout(20000);
+                    c.setRequestMethod("POST".equals(method) ? "POST" : "GET");
+                    if (token != null && !token.isEmpty()) c.setRequestProperty("Authorization", "Bearer " + token);
+                    if ("POST".equals(method)) {
+                        c.setDoOutput(true);
+                        c.setRequestProperty("Content-Type", "application/json");
+                        byte[] b = (body == null ? "" : body).getBytes(StandardCharsets.UTF_8);
+                        try (OutputStream os = c.getOutputStream()) { os.write(b); }
+                    }
+                    status = c.getResponseCode();
+                    InputStream in = status >= 400 ? c.getErrorStream() : c.getInputStream();
+                    if (in != null) {
+                        try (InputStream is = in) {
+                            ByteArrayOutputStream bo = new ByteArrayOutputStream();
+                            byte[] buf = new byte[8192];
+                            int n;
+                            while ((n = is.read(buf)) > 0) bo.write(buf, 0, n);
+                            text = bo.toString("UTF-8");
+                        }
+                    }
+                } catch (Exception e) {
+                    status = 0;
+                } finally {
+                    if (c != null) c.disconnect();
+                }
+                final String call = "window.ffHttp&&ffHttp(" + JSONObject.quote(id) + "," + status + "," + JSONObject.quote(text) + ")";
+                runOnUiThread(() -> web.evaluateJavascript(call, null));
+            }).start();
         }
     }
 }

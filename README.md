@@ -6,8 +6,12 @@ Optimiert für das **Nothing Phone (3a)**, läuft aber auf jedem Android ab 8.0.
 ## Was die App kann
 
 **Jetzt**
-- Nur eine Aufgabe und ihr nächster Mini-Schritt
-- Großer visueller Timer gegen Zeitblindheit (2–45 min), Vorwarnung bei 5 und 1 Minute
+- Nur eine Aufgabe und ihr nächster Mini-Schritt – auf Wunsch direkt aus **Todoist** (heute + überfällig, wichtigste zuerst)
+- Ein großer Start-Knopf: **25 Minuten Fokus, danach automatisch 5 Minuten Pause** (Dauer änderbar)
+- **Spross**, die kleine Begleiter-Figur im Timer: wächst während der Runde, blüht in der Pause, guckt traurig bei Abbruch
+- Nach jeder Runde: „Erledigt?“ – bei Ja wird die Aufgabe abgehakt (auch in Todoist)
+- Heutige Fokus-Runden als Punkte unter dem Timer
+- Großer visueller Timer gegen Zeitblindheit, Vorwarnung bei 5 und 1 Minute
 - „Brummen“: ruhiges Hintergrundrauschen zum Konzentrieren
 - „Warum fällt’s gerade schwer?“ – passende Hilfe für zu groß / langweilig / unklar / unangenehm / müde
 - „Hängst du fest?“ – Energie wählen, die App sucht eine passende Aufgabe (Top 3 zuerst)
@@ -21,6 +25,8 @@ Optimiert für das **Nothing Phone (3a)**, läuft aber auf jedem Android ab 8.0.
 **Routinen** – Morgens und abends (täglich neu, mit Erinnerung), Tür-Check vor dem Rausgehen
 
 **Rückblick** – Woche auf einen Blick, Geschafft-Liste, Funken gegen eigene Belohnungen eintauschen, Überraschungsbonus, Serie mit erlaubtem Pausentag
+
+**Todoist** – unter *Rückblick → Todoist* den persönlichen API-Token einfügen (Todoist → Einstellungen → Integrationen → Entwickler). Der Token bleibt nur auf dem Gerät und ist nicht in der Sicherung.
 
 **Einstellungen** – Hell/Dunkel/Automatisch, Reizarm-Modus, Schriftgröße, Sicherung speichern/laden
 
@@ -37,7 +43,7 @@ Optimiert für das **Nothing Phone (3a)**, läuft aber auf jedem Android ab 8.0.
 Beim ersten Timer-Start fragt die App nach der Erlaubnis für Benachrichtigungen – die braucht es
 für Timer-Ende, Erinnerungen und die Glyph-Anzeige.
 
-Alle Daten bleiben lokal auf dem Gerät.
+Alle Daten bleiben lokal auf dem Gerät. Nur wenn Todoist verbunden ist, spricht die App direkt mit api.todoist.com.
 
 ## Installieren
 

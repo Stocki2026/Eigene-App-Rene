@@ -52,6 +52,21 @@ main{flex:1;overflow-y:auto;padding:6px max(5vw,16px,var(--sar)) 24px max(5vw,16
 .fig svg{width:100%;height:100%;display:block}
 .clock{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
 .clock b{font:800 clamp(34px,10vw,52px) Rubik,sans-serif;letter-spacing:-.03em;background:var(--bg);padding:4px 16px;border-radius:16px;font-variant-numeric:tabular-nums}
+.buddy{position:absolute;left:50%;top:50%;width:48%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;background:var(--bg);display:grid;place-items:center;pointer-events:none}
+.buddy svg{width:92%;height:92%;overflow:visible}
+.buddy .bob{animation:bob 3.2s ease-in-out infinite;transform-origin:50% 90%}
+@keyframes bob{50%{transform:translateY(-2.5px) scaleY(1.02)}}
+.calm .buddy .bob{animation:none}
+.phase{text-align:center;font-weight:700;color:var(--soft);margin:0 0 8px}
+.phase b{color:var(--ink)}
+.clockbig{text-align:center;font:800 clamp(40px,12vw,58px) Rubik,sans-serif;letter-spacing:-.03em;font-variant-numeric:tabular-nums;margin-top:6px;line-height:1.1}
+.bigstart{display:grid;margin:12px auto 0;width:min(100%,340px);min-height:72px;font:800 22px Rubik,sans-serif;border-radius:24px}
+.bigstart.brk{background:var(--lil);color:#fff}
+.rounds{display:flex;gap:8px;justify-content:center;align-items:center;margin-top:16px;flex-wrap:wrap}
+.rounds i{width:18px;height:18px;border-radius:50%;background:var(--lime);box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--ink) 15%,transparent)}
+.rounds i.next{background:none;box-shadow:inset 0 0 0 2.5px var(--line)}
+.rounds span{color:var(--soft);font-weight:700;font-size:15px;margin-left:4px;width:100%;text-align:center}
+.tdtag{display:inline-block;background:var(--lil-bg);color:var(--lil);border-radius:99px;padding:1px 9px;font-size:13px;font-weight:700;margin-left:4px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chip{border:2px solid var(--line);background:var(--bg);border-radius:99px;padding:9px 16px;min-height:44px;font-weight:700;cursor:pointer}
 .chip[aria-pressed=true]{border-color:var(--ink);background:var(--ink);color:var(--bg)}
@@ -169,7 +184,7 @@ nav a.on svg{stroke:var(--red)}
 @keyframes fall{to{transform:translateY(105vh) rotate(720deg);opacity:.6}}
 .calm .view.on{animation:none}
 .calm .conf{display:none}
-@media(prefers-reduced-motion:reduce){.view.on{animation:none}.conf{display:none}.breath i{transition:none}}
+@media(prefers-reduced-motion:reduce){.buddy .bob{animation:none}.view.on{animation:none}.conf{display:none}.breath i{transition:none}}
 </style>
 </head>
 <body>
@@ -283,7 +298,8 @@ function seed(){
     ],
     rDone:{day:day(),ids:{}},
     pts:42,streak:{last:day(addDays(-1)),n:4,grace:''},
-    timer:{dur:15*60,end:null,left:15*60},
+    timer:{phase:'focus',fdur:25*60,dur:25*60,end:null,left:25*60},
+    td:{last:0,err:''},tdQueue:[],curManual:false,
     rewards:[{id:uid(),t:'Eine Serienfolge',c:30},{id:uid(),t:'Lieblingssnack',c:20},{id:uid(),t:'Eine Stunde zocken ohne schlechtes Gewissen',c:60}],
     mood:{[day(addDays(-1))]:'mid',[day(addDays(-2))]:'low',[day(addDays(-3))]:'high'},
     log:ex,
@@ -293,13 +309,14 @@ function seed(){
 }
 function migrate(s){
   const d=seed();
-  for(const k of ['rewards','mood','log','set','routines','dump','timer','rDone'])if(s[k]==null)s[k]=d[k];
+  for(const k of ['rewards','mood','log','set','routines','dump','timer','rDone','td','tdQueue'])if(s[k]==null)s[k]=d[k];
   if(s.log===d.log)s.log=[];if(s.mood===d.mood)s.mood={};
   s.set={...d.set,...s.set};
   if(!s.routines.find(r=>r.id==='t'))s.routines.push(d.routines[2]);
   s.tasks.forEach(t=>{t.repeat=t.repeat||'none';t.steps=t.steps||[]});
   if(!s.streak.grace)s.streak.grace='';
   if(s.onboarded==null)s.onboarded=true;
+  if(!s.timer.phase){s.timer=s.timer.end?{...s.timer,phase:'focus',fdur:25*60}:{phase:'focus',fdur:25*60,dur:25*60,end:null,left:25*60}}
   return s;
 }
 
@@ -307,7 +324,9 @@ let S;
 try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 S=S&&S.tasks?migrate(S):seed();
 const avail=t=>!t.done&&(!t.hideUntil||t.hideUntil<=day());
-if(!S.cur||!S.tasks.find(t=>t.id===S.cur&&avail(t))){const f=S.tasks.find(t=>avail(t)&&t.star)||S.tasks.find(avail);S.cur=f?f.id:null}
+const byRank=(a,b)=>(a.trank??1e9)-(b.trank??1e9);
+function bestTask(){const o=S.tasks.filter(avail);const td=o.filter(t=>t.tid).sort(byRank);return td[0]||o.find(t=>t.star)||o[0]||null}
+if(!S.cur||!S.tasks.find(t=>t.id===S.cur&&avail(t))){const f=bestTask();S.cur=f?f.id:null}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 function newDay(){if(S.rDone.day!==day())S.rDone={day:day(),ids:{}}}
 newDay();
@@ -325,6 +344,64 @@ function syncAlarms(){
 function pushWidget(){
   if(!FF)return;const t=S.tasks.find(x=>x.id===S.cur&&avail(x));const n=t&&t.steps.find(s=>!s.d);
   try{FF.widget(t?t.title:'Nichts ausgewählt',t?(n?'Nächster Schritt: '+n.t:'Was ist der kleinste erste Schritt?'):'Tippen, um eine Aufgabe zu wählen')}catch(e){}
+}
+
+/* ---------- Todoist ----------
+   Persönlicher API-Schlüssel bleibt nur auf dem Gerät (eigener Speicher, nicht in der Sicherung).
+   Holt „heute | überfällig“, sortiert nach Priorität und Fälligkeit; Abhaken schließt die Aufgabe in Todoist. */
+const TDK='fokusfreund-todoist',TD='https://api.todoist.com/api/v1/';
+let tdToken='';try{tdToken=localStorage.getItem(TDK)||''}catch(e){}
+let httpN=0,tdBusy=false;const httpCb={};
+window.ffHttp=(id,status,text)=>{const f=httpCb[id];delete httpCb[id];if(f)f({status,text})};
+function http(method,url,body){
+  return new Promise(res=>{
+    const data=body?JSON.stringify(body):'';
+    if(FF&&FF.http){const id='h'+(++httpN);httpCb[id]=res;try{FF.http(id,method,url,tdToken,data)}catch(e){delete httpCb[id];res({status:0,text:''})}return}
+    const h={Authorization:'Bearer '+tdToken};if(body)h['Content-Type']='application/json';
+    fetch(url,{method,headers:h,body:body?data:undefined}).then(r=>r.text().then(text=>res({status:r.status,text}))).catch(()=>res({status:0,text:''}));
+  });
+}
+const okSt=st=>st>=200&&st<300;
+function tdCmp(a,b){
+  const d=x=>x.due?(x.due.datetime||x.due.date||''):'9999';
+  return (b.priority||1)-(a.priority||1)||(d(a)<d(b)?-1:d(a)>d(b)?1:0)||(a.day_order??0)-(b.day_order??0)||(a.child_order??0)-(b.child_order??0);
+}
+function tdMerge(list){
+  list=list.filter(x=>!x.checked&&!x.is_deleted).sort(tdCmp);
+  const seen=new Set();
+  list.forEach((x,i)=>{
+    const id=String(x.id);seen.add(id);
+    if(S.tdQueue.includes(id))return;
+    let t=S.tasks.find(y=>y.tid===id);
+    if(!t){t={id:'td-'+id,tid:id,energy:'mid',repeat:'none',steps:[]};S.tasks.push(t)}
+    t.title=x.content;t.done=false;t.doneAt=null;t.hideUntil=null;t.trank=i;t.tprio=x.priority||1;
+  });
+  S.tasks=S.tasks.filter(t=>!t.tid||t.done||seen.has(t.tid));
+  const cur=S.tasks.find(t=>t.id===S.cur&&avail(t));
+  if(!cur||(!S.curManual&&!S.timer.end)){const b=bestTask();S.cur=b?b.id:null}
+}
+async function tdSync(say){
+  if(!tdToken||tdBusy)return;tdBusy=true;
+  try{
+    for(const id of S.tdQueue.slice()){const r=await http('POST',TD+'tasks/'+encodeURIComponent(id)+'/close');if(okSt(r.status)||r.status===404)S.tdQueue=S.tdQueue.filter(x=>x!==id);else break}
+    let all=[],cursor=null,n=0;
+    do{
+      const r=await http('GET',TD+'tasks/filter?query='+encodeURIComponent('today | overdue')+'&limit=200'+(cursor?'&cursor='+encodeURIComponent(cursor):''));
+      if(r.status===401||r.status===403){S.td.err='Der Schlüssel passt nicht. Bitte neu einfügen.';if(say)toast('Todoist: Schlüssel passt nicht');return}
+      if(!okSt(r.status)){S.td.err='Todoist gerade nicht erreichbar.';if(say)toast('Todoist gerade nicht erreichbar');return}
+      const j=JSON.parse(r.text);all=all.concat(j.results||[]);cursor=j.next_cursor;
+    }while(cursor&&++n<5);
+    tdMerge(all);S.td.last=Date.now();S.td.err='';
+    if(say)toast(`Todoist: ${all.length} Aufgabe${all.length===1?'':'n'} für heute`);
+  }catch(e){S.td.err='Todoist gerade nicht erreichbar.'}
+  finally{tdBusy=false;save();renderAll()}
+}
+async function tdClose(t){
+  if(!tdToken||!t.tid)return;
+  if(!S.tdQueue.includes(t.tid))S.tdQueue.push(t.tid);save();
+  const r=await http('POST',TD+'tasks/'+encodeURIComponent(t.tid)+'/close');
+  if(okSt(r.status)||r.status===404){S.tdQueue=S.tdQueue.filter(x=>x!==t.tid);save();setTimeout(()=>toast('In Todoist abgehakt'),2700)}
+  else setTimeout(()=>toast('Todoist nicht erreichbar. Ich hake es später ab.'),2700);
 }
 
 /* ---------- rewards & log ---------- */
@@ -378,31 +455,112 @@ function beep(){try{if(!ac())return;[0,.25,.5].forEach(d=>{const o=audio.createO
 const tLeft=()=>S.timer.end?Math.max(0,Math.round((S.timer.end-Date.now())/1000)):S.timer.left;
 const fmt=s=>`${pad(Math.floor(s/60))}:${pad(s%60)}`;
 let warned={};
-function discPath(f){
+const BREAK=5*60,BREAK_T='Pause · 5 Min';
+const isBreak=()=>S.timer.phase==='break';
+function discPath(f,col){
   if(f<=0)return '';
-  if(f>=.9999)return '<circle cx="100" cy="100" r="78" fill="var(--red)"/>';
+  if(f>=.9999)return `<circle cx="100" cy="100" r="78" fill="${col}"/>`;
   const a=f*2*Math.PI,x=100+78*Math.sin(a),y=100-78*Math.cos(a);
-  return `<path d="M100 100 L100 22 A78 78 0 ${f>.5?1:0} 1 ${x.toFixed(2)} ${y.toFixed(2)}Z" fill="var(--red)"/>`;
+  return `<path d="M100 100 L100 22 A78 78 0 ${f>.5?1:0} 1 ${x.toFixed(2)} ${y.toFixed(2)}Z" fill="${col}"/>`;
 }
 function curTitle(){const t=S.tasks.find(x=>x.id===S.cur);return t?t.title:'Fokuszeit'}
+const roundsToday=()=>S.log.filter(x=>x.d===day()&&x.k==='f').length;
+
+/* ---------- Spross: die Begleiter-Figur ----------
+   Ein runder Knubbel mit Keimling auf dem Kopf. Wächst während der Fokus-Runde
+   (Stufe 0–3), blüht in der Pause (4), guckt traurig nach einem Abbruch. */
+let sad=false,buddyKey='';
+function buddyState(){
+  const l=tLeft(),run=!!S.timer.end;
+  if(isBreak())return {st:4,mood:'rest'};
+  if(sad&&!run)return {st:0,mood:'sad'};
+  const p=1-l/S.timer.dur;
+  if(!run&&l>=S.timer.dur)return {st:0,mood:'happy'};
+  return {st:Math.min(3,Math.floor(p*4)),mood:run?'focus':'wait'};
+}
+function buddySVG(st,mood){
+  const ink='var(--ink)',r=23+st*1.6,cy=72,top=cy-r;
+  const stem=[3,10,17,23,25][st],sy=top-stem;
+  const leaf=(dir,sz,y)=>`<path d="M50 ${y} q${dir*sz} ${-sz*.9} ${dir*sz*1.7} ${-sz*.15} q${-dir*sz*.6} ${sz*.85} ${-dir*sz*1.7} ${sz*.15}Z" fill="#3fae5a" stroke="${ink}" stroke-width="1.6" stroke-linejoin="round"/>`;
+  let plant=`<path d="M50 ${top+1} V${sy}" stroke="#2f8f47" stroke-width="3" stroke-linecap="round"/>`;
+  if(st>=1)plant+=leaf(1,st>=2?9:6,top-stem*.55)+leaf(-1,st>=2?9:6,top-stem*.55);
+  if(st>=2)plant+=leaf(-1,7,top-stem*.85);
+  if(st===3)plant+=`<circle cx="50" cy="${sy-3}" r="5" fill="var(--red)" stroke="${ink}" stroke-width="1.6"/>`;
+  if(st===4)plant+=[0,72,144,216,288].map(d=>`<ellipse cx="50" cy="${sy-8}" rx="4.6" ry="7.5" fill="var(--red)" stroke="${ink}" stroke-width="1.4" transform="rotate(${d} 50 ${sy})"/>`).join('')+`<circle cx="50" cy="${sy}" r="4.2" fill="#ffc21a" stroke="${ink}" stroke-width="1.4"/>`;
+  const ey=cy-3,ex=9;
+  let face='';
+  if(mood==='happy')face=`<path d="M${50-ex-4} ${ey+1} q4 -5 8 0 M${50+ex-4} ${ey+1} q4 -5 8 0" fill="none" stroke="${ink}" stroke-width="2.4" stroke-linecap="round"/><path d="M43 ${ey+9} q7 7 14 0" fill="none" stroke="${ink}" stroke-width="2.4" stroke-linecap="round"/>`;
+  else if(mood==='focus'||mood==='wait')face=`<circle cx="${50-ex}" cy="${ey}" r="2.8" fill="${ink}"/><circle cx="${50+ex}" cy="${ey}" r="2.8" fill="${ink}"/><path d="${mood==='focus'?`M45 ${ey+10} h10`:`M46 ${ey+10} q4 3 8 0`}" fill="none" stroke="${ink}" stroke-width="2.4" stroke-linecap="round"/>`;
+  else if(mood==='rest')face=`<path d="M${50-ex-4} ${ey} q4 4 8 0 M${50+ex-4} ${ey} q4 4 8 0" fill="none" stroke="${ink}" stroke-width="2.4" stroke-linecap="round"/><path d="M45 ${ey+9} q5 4 10 0" fill="none" stroke="${ink}" stroke-width="2.4" stroke-linecap="round"/>`;
+  else face=`<path d="M${50-ex-5} ${ey-4} l7 -3 M${50+ex+5} ${ey-4} l-7 -3" stroke="${ink}" stroke-width="2.2" stroke-linecap="round"/><circle cx="${50-ex}" cy="${ey}" r="2.6" fill="${ink}"/><circle cx="${50+ex}" cy="${ey}" r="2.6" fill="${ink}"/><path d="M43 ${ey+12} q7 -6 14 0" fill="none" stroke="${ink}" stroke-width="2.4" stroke-linecap="round"/><path d="M${50+ex+1} ${ey+4} q-2.5 4 0 6 q2.5 -2 0 -6Z" fill="#59b7ff"/>`;
+  const droop=mood==='sad'?` transform="rotate(-14 50 ${top})"`:'';
+  return `<svg viewBox="0 0 100 100" aria-hidden="true"><g class="bob"><g${droop}>${plant}</g>
+    <ellipse cx="50" cy="${cy+r-1}" rx="${r*.8}" ry="3" fill="var(--line)"/>
+    <circle cx="50" cy="${cy}" r="${r}" fill="var(--lime)" stroke="${ink}" stroke-width="2.4"/>
+    <ellipse cx="${50-ex-6}" cy="${ey+7}" rx="3.6" ry="2.2" fill="#ff9c86" opacity=".8"/><ellipse cx="${50+ex+6}" cy="${ey+7}" rx="3.6" ry="2.2" fill="#ff9c86" opacity=".8"/>
+    ${face}</g></svg>`;
+}
+function drawBuddy(){
+  const el=$('buddy');if(!el)return;
+  const {st,mood}=buddyState(),k=st+mood;
+  if(k===buddyKey&&el.firstChild)return;buddyKey=k;el.innerHTML=buddySVG(st,mood);
+  const lab={happy:'Spross freut sich auf die Runde',focus:'Spross wächst, während du dranbleibst',wait:'Spross wartet',rest:'Spross blüht und macht Pause',sad:'Spross ist ein bisschen traurig'}[mood];
+  el.setAttribute('aria-label',lab);
+}
+function drawRounds(){
+  const el=$('rounds');if(!el)return;const n=roundsToday(),show=Math.min(12,Math.max(n+1,4));
+  el.innerHTML=Array.from({length:show},(_,i)=>`<i class="${i<n?'':'next'}"></i>`).join('')+`<span>${n?`${n} Fokus-Runde${n>1?'n':''} heute`:'Heute noch keine Runde. Die erste zählt am meisten.'}</span>`;
+}
 function drawTimer(){
-  const l=tLeft();
-  if(S.timer.end&&!FF&&S.set.warn){
+  const l=tLeft(),brk=isBreak();
+  if(S.timer.end&&!FF&&S.set.warn&&!brk){
     if(S.timer.dur>=600&&l<=300&&l>290&&!warned[5]){warned[5]=1;vib([120,80,120]);toast('Noch 5 Minuten. Langsam zum Ende kommen.')}
     if(l<=60&&l>50&&!warned[1]){warned[1]=1;vib([120]);toast('Noch 1 Minute.')}
   }
   if(S.timer.end&&l<=0){ring();return}
+  drawBuddy();
   if(!$('disc'))return;
-  $('wedge').innerHTML=discPath(l/S.timer.dur);
+  $('wedge').innerHTML=discPath(l/S.timer.dur,brk?'var(--lil)':'var(--red)');
   $('clock').textContent=fmt(l);
-  $('t-go').textContent=S.timer.end?'Pause':(l<S.timer.dur&&l>0?'Weiter':'Start');
+  const fm=Math.round(S.timer.fdur/60),run=!!S.timer.end,part=!run&&l<S.timer.dur;
+  const go=$('t-go');
+  go.textContent=brk?'Pause überspringen':run?'Anhalten':part?'Weiter':`Start · ${fm} Min Fokus`;
+  go.classList.toggle('brk',brk);
+  $('t-reset').hidden=brk||!(run||part);
+  $('phase').innerHTML=brk?'<b>Pause</b> · strecken, Wasser, Fenster auf':run?`<b>Fokus-Runde</b> · danach ${BREAK/60} Min Pause`:part?'<b>Angehalten</b>':`${fm} Min Fokus, dann ${BREAK/60} Min Pause`;
 }
+function startBreak(from){
+  const end=from+BREAK*1000;
+  if(end<=Date.now()+5000){toFocus();return false}
+  S.timer={...S.timer,phase:'break',dur:BREAK,end,left:BREAK};
+  if(FF)try{FF.startTimer(end,BREAK,BREAK_T)}catch(e){}
+  return true;
+}
+function toFocus(){S.timer={...S.timer,phase:'focus',dur:S.timer.fdur,end:null,left:S.timer.fdur};warned={}}
 function ring(){
+  const was=S.timer.end;
+  if(isBreak()){
+    toFocus();save();
+    if(!FF){vib([200,120,200]);beep()}
+    toast('Pause vorbei. Bereit für die nächste Runde?');renderNow();return;
+  }
   const mins=Math.round(S.timer.dur/60);
-  S.timer.end=null;S.timer.left=S.timer.dur;warned={};
+  warned={};sad=false;
   if(!FF){vib([300,150,300,150,300]);beep()}
   logIt('f',{n:mins});
-  reward(2,'Fokuszeit geschafft!');renderNow();
+  startBreak(was);
+  reward(2,'Fokus-Runde geschafft!');renderNow();
+  const t=S.tasks.find(x=>x.id===S.cur&&avail(x));
+  if(t)askDone(t);
+}
+function askDone(t){
+  $('ovc').innerHTML=`<div class="buddy" style="position:relative;left:auto;top:auto;transform:none;width:130px;margin:0 auto 8px">${buddySVG(4,'happy')}</div>
+    <h1>Runde geschafft!</h1><p>Ist <b style="color:var(--ink)">${esc(t.title)}</b> erledigt?</p>
+    <div class="row"><button class="btn ok" id="dn-y" style="flex:1">Ja, erledigt</button><button class="btn ghost" id="dn-n" style="flex:1">Noch nicht</button></div>
+    <p class="hint" style="margin:14px 0 0">${isBreak()?'Jetzt 5 Minuten Pause. Kein Handy, wenn’s geht.':''}</p>`;
+  $('ov').hidden=false;
+  $('dn-y').onclick=()=>{closeOv();if(S.tasks.includes(t)&&!t.done)finish(t)};
+  $('dn-n').onclick=()=>{closeOv();toast('Okay. Nächste Runde geht’s weiter damit.')};
 }
 setInterval(()=>{if(S.timer.end)drawTimer()},250);
 
@@ -413,14 +571,14 @@ function renderNow(){
   const t=S.tasks.find(x=>x.id===S.cur&&avail(x));
   const next=t&&t.steps.find(s=>!s.d);
   const doneSteps=t?t.steps.filter(s=>s.d).length:0;
-  const presets=[2,5,15,25,45],durMin=S.timer.dur/60;
+  const presets=[2,5,15,25,45],durMin=S.timer.fdur/60;
   const anyOpen=S.tasks.some(avail);
   const top=S.tasks.filter(x=>avail(x)&&x.star);
   const checkin=!S.mood[day()];
   $('v-jetzt').innerHTML=`<div class="now">
     <div class="a-task">
       ${checkin?`<div class="card" style="margin-bottom:18px"><h2>Wie viel Energie hast du heute?</h2><p>Einmal tippen. Ich such dir dann Passendes aus.</p><div class="chips" id="mood">${Object.entries(EN).map(([k,v])=>`<button class="chip" data-e="${k}">${v}</button>`).join('')}</div></div>`:''}
-      ${t?`<p class="kick">Jetzt dran${t.star?' · Top 3':''}</p><h1 class="task-h">${esc(t.title)}</h1>
+      ${t?`<p class="kick">Jetzt dran${t.tid?' <span class="tdtag">aus Todoist</span>':''}${t.star?' · Top 3':''}</p><h1 class="task-h">${esc(t.title)}</h1>
         ${next?`<div class="step"><div style="flex:1"><small>Nächster Mini-Schritt · ${doneSteps+1} von ${t.steps.length}</small><p>${esc(next.t)}</p></div><button class="btn ok sm" id="b-step">Geschafft</button></div>`
         :`<div class="step"><p style="flex:1">${t.steps.length?'Alle Schritte erledigt. Fehlt noch was?':'Was ist der allerkleinste erste Schritt?'}</p><a class="btn sm" href="#aufgaben" data-open="${t.id}">Schritt hinzufügen</a></div>`}
         <div class="row"><button class="btn ok" id="b-done">Aufgabe fertig</button><button class="btn ghost" id="b-skip">Andere Aufgabe</button></div>
@@ -437,33 +595,38 @@ function renderNow(){
       <button class="sos" id="b-sos">Alles zu viel? Kurz durchatmen</button>
     </div>
     <div class="a-timer">
+      <p class="phase" id="phase"></p>
       <div class="fig">
-        <svg id="disc" viewBox="0 0 200 200" role="img" aria-label="Visueller Timer"><circle cx="100" cy="100" r="96" fill="var(--disc)"/>${ticks}<g id="wedge"></g><circle cx="100" cy="100" r="7" fill="var(--ink)"/></svg>
-        <div class="clock"><b id="clock">00:00</b></div>
+        <svg id="disc" viewBox="0 0 200 200" role="img" aria-label="Visueller Timer"><circle cx="100" cy="100" r="96" fill="var(--disc)"/>${ticks}<g id="wedge"></g></svg>
+        <div class="buddy" id="buddy" role="img"></div>
       </div>
-      <div class="chips" style="justify-content:center;margin-top:14px" id="presets">${presets.map(m=>`<button class="chip" data-m="${m}" aria-pressed="${m===durMin}">${m} min</button>`).join('')}</div>
-      <div class="row" style="justify-content:center"><button class="btn go" id="t-go" style="min-width:130px">Start</button><button class="btn ghost" id="t-reset">Zurück</button><button class="btn ghost" id="t-noise" aria-pressed="${!!noiseNode}">${noiseNode?'Brummen aus':'Brummen an'}</button></div>
+      <div class="clockbig" id="clock">00:00</div>
+      <button class="btn go bigstart" id="t-go">Start</button>
+      <div class="row" style="justify-content:center"><button class="btn ghost" id="t-reset" hidden>Abbrechen</button><button class="btn ghost" id="t-noise" aria-pressed="${!!noiseNode}">${noiseNode?'Brummen aus':'Brummen an'}</button></div>
+      <div class="rounds" id="rounds" aria-label="Fokus-Runden heute"></div>
+      <details style="text-align:center"><summary>Andere Fokus-Dauer</summary><div class="chips" style="justify-content:center;margin-top:6px" id="presets">${presets.map(m=>`<button class="chip" data-m="${m}" aria-pressed="${m===durMin}">${m} min</button>`).join('')}</div></details>
       <p class="hint" style="text-align:center;margin-top:12px">${FF?'Tipp: Handy umdrehen. Die Leuchten hinten zeigen die Restzeit.':'Keine Lust? Stell 2 Minuten. Danach darfst du aufhören.'}</p>
     </div>
   </div>`;
-  drawTimer();pushWidget();
+  buddyKey='';drawTimer();drawRounds();pushWidget();
   const b=(id,f)=>{const e=$(id);if(e)e.onclick=f};
   b('b-step',()=>{next.d=true;logIt('s');reward(1,'Schritt geschafft!');renderAll()});
   b('b-done',()=>finish(t));
-  b('b-skip',()=>{const o=S.tasks.filter(x=>avail(x)&&x.id!==S.cur);if(o.length){const pool=o.filter(x=>x.star).length?o.filter(x=>x.star):o;S.cur=pool[Math.floor(Math.random()*pool.length)].id;reason=null;save();renderAll()}else toast('Keine andere offene Aufgabe')});
+  b('b-skip',()=>{const o=S.tasks.filter(x=>avail(x)&&x.id!==S.cur);if(o.length){const pool=o.filter(x=>x.star).length?o.filter(x=>x.star):o;S.cur=pool[Math.floor(Math.random()*pool.length)].id;S.curManual=true;reason=null;save();renderAll()}else toast('Keine andere offene Aufgabe')});
   const m=$('mood');if(m)m.onclick=e=>{const k=e.target.dataset.e;if(!k)return;S.mood[day()]=k;save();pick(k);toast('Danke. Hier ist etwas Passendes.')};
   const w=$('why');if(w)w.onclick=e=>{const k=e.target.dataset.r;if(!k)return;reason=reason===k?null:k;renderNow()};
   $('pick').onclick=e=>{const k=e.target.dataset.e;if(k)pick(k,true)};
-  $('presets').onclick=e=>{const mm=+e.target.dataset.m;if(!mm)return;if(S.timer.end&&FF)FF.stopTimer();S.timer={dur:mm*60,end:null,left:mm*60};warned={};save();renderNow()};
+  $('presets').onclick=e=>{const mm=+e.target.dataset.m;if(!mm)return;if(S.timer.end&&FF)FF.stopTimer();S.timer={phase:'focus',fdur:mm*60,dur:mm*60,end:null,left:mm*60};warned={};save();renderNow()};
   $('t-go').onclick=()=>{
     ac();
     if(FF){try{FF.requestNotifications()}catch(e){}}
     else{try{if('Notification'in window&&Notification.permission==='default')Notification.requestPermission()}catch(e){}}
+    if(isBreak()){if(FF)FF.stopTimer();toFocus();save();renderNow();return}
     if(S.timer.end){S.timer.left=tLeft();S.timer.end=null;if(FF)FF.stopTimer()}
-    else{const l=S.timer.left>0?S.timer.left:S.timer.dur;S.timer.end=Date.now()+l*1000;if(FF)FF.startTimer(S.timer.end,S.timer.dur,curTitle())}
+    else{sad=false;const l=S.timer.left>0?S.timer.left:S.timer.dur;S.timer.end=Date.now()+l*1000;if(FF)FF.startTimer(S.timer.end,S.timer.dur,curTitle())}
     save();drawTimer();
   };
-  $('t-reset').onclick=()=>{if(FF&&S.timer.end)FF.stopTimer();S.timer.end=null;S.timer.left=S.timer.dur;warned={};save();drawTimer()};
+  $('t-reset').onclick=()=>{if(FF&&S.timer.end)FF.stopTimer();toFocus();sad=true;save();drawTimer();vib([60]);toast('Abgebrochen. Kein Drama, Spross wartet auf die nächste Runde.')};
   $('b-sos').onclick=sos;
   $('t-noise').onclick=()=>{noise(!noiseNode);renderNow()};
   document.querySelectorAll('[data-open]').forEach(a=>a.onclick=()=>{openId=a.dataset.open});
@@ -472,15 +635,16 @@ function pick(k,say){
   const open=S.tasks.filter(avail);if(!open.length){toast('Keine offenen Aufgaben');return}
   const m=open.filter(x=>x.energy===k),ms=m.filter(x=>x.star);
   const pool=ms.length?ms:m.length?m:open;
-  S.cur=pool[Math.floor(Math.random()*pool.length)].id;reason=null;save();renderAll();
+  S.cur=pool[Math.floor(Math.random()*pool.length)].id;S.curManual=true;reason=null;save();renderAll();
   if(say)toast(m.length?'Wie wär’s damit?':'Nichts Passendes, hier etwas anderes');
 }
 function finish(t){
   logIt('t',{t:t.title});unsched('t-'+t.id);t.remind=null;
-  if(t.repeat!=='none'){t.steps.forEach(s=>s.d=false);t.hideUntil=day(addDays(t.repeat==='daily'?1:7));t.lastDone=Date.now()}
+  if(t.repeat!=='none'&&!t.tid){t.steps.forEach(s=>s.d=false);t.hideUntil=day(addDays(t.repeat==='daily'?1:7));t.lastDone=Date.now()}
   else{t.done=true;t.doneAt=Date.now()}
-  const n=S.tasks.find(x=>avail(x)&&x.star)||S.tasks.find(avail);S.cur=n?n.id:null;reason=null;
+  const n=bestTask();S.cur=n?n.id:null;S.curManual=false;reason=null;
   reward(5,'Aufgabe erledigt!');renderAll();
+  if(t.tid)tdClose(t);
 }
 
 /* ---------- Aufgaben ---------- */
@@ -494,7 +658,7 @@ function renderTasks(){
   $('l-open').innerHTML=open.length?open.map(t=>{
     const sd=t.steps.filter(s=>s.d).length,isOpen=openId===t.id,later=!avail(t);
     const meta=[t.steps.length?`${sd} von ${t.steps.length} Schritten`:'Noch keine Schritte'];
-    if(t.id===S.cur&&!later)meta.push('jetzt dran');if(t.repeat!=='none')meta.push(REP[t.repeat].toLowerCase());if(later)meta.push('wieder ab '+shortDay(t.hideUntil));
+    if(t.tid)meta.push('aus Todoist');if(t.id===S.cur&&!later)meta.push('jetzt dran');if(t.repeat!=='none')meta.push(REP[t.repeat].toLowerCase());if(later)meta.push('wieder ab '+shortDay(t.hideUntil));
     if(t.remind&&t.remind>Date.now()){const d=new Date(t.remind);meta.push(`Erinnerung ${d.getDate()}.${d.getMonth()+1}. ${pad(d.getHours())}:${pad(d.getMinutes())}`)}
     return `<li class="item${later?' later':''}" data-id="${t.id}">
       <div class="ih"><button class="ck" data-a="done" aria-label="Erledigt"></button>
@@ -530,7 +694,7 @@ function taskEvents(e){
   else if(a==='star'){if(!t.star&&S.tasks.filter(x=>x.star&&!x.done).length>=3){toast('Höchstens 3. Das ist Absicht.');return}t.star=!t.star;save();renderAll()}
   else if(a==='step'){t.steps[i].d=!t.steps[i].d;if(t.steps[i].d){logIt('s');reward(1)}save();renderAll()}
   else if(a==='delstep'){t.steps.splice(i,1);save();renderAll()}
-  else if(a==='now'){if(!avail(t)){t.hideUntil=null}S.cur=t.id;save();location.hash='jetzt'}
+  else if(a==='now'){if(!avail(t)){t.hideUntil=null}S.cur=t.id;S.curManual=true;save();location.hash='jetzt'}
   else if(a==='del'){const idx=S.tasks.indexOf(t);S.tasks.splice(idx,1);unsched('t-'+t.id);if(S.cur===t.id)S.cur=null;save();renderAll();toast('Aufgabe gelöscht',()=>S.tasks.splice(idx,0,t))}
 }
 ['click','submit','change'].forEach(ev=>{$('l-open').addEventListener(ev,taskEvents);$('l-done').addEventListener(ev,taskEvents)});
@@ -590,6 +754,13 @@ function renderMore(){
     <ul class="list" id="l-rw">${S.rewards.map(r=>`<li class="rw" data-w="${r.id}"><p>${esc(r.t)}<small>${r.c} Funken</small></p><button class="btn ok sm" data-a="redeem" ${S.pts<r.c?'disabled':''}>Einlösen</button><button class="x" data-a="del" aria-label="Löschen">×</button></li>`).join('')}</ul>
     <form class="add" id="f-rw" style="margin-top:10px"><input type="text" id="in-rw" placeholder="Neue Belohnung" aria-label="Neue Belohnung" autocomplete="off"><input type="number" id="in-rwc" value="25" min="1" max="999" aria-label="Kosten in Funken" style="width:6.5em;flex:none"><button class="btn go">Hinzufügen</button></form>
 
+    <h2 class="sh">Todoist</h2>
+    ${tdToken?`<div class="card"><p style="margin:0 0 4px;color:var(--ink);font-weight:700">Verbunden</p><p>${S.td.err?esc(S.td.err):S.td.last?`${(n=>`${n} offene Aufgabe${n===1?'':'n'}`)(S.tasks.filter(t=>t.tid&&avail(t)).length)} für heute · abgeglichen ${new Date(S.td.last).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})}`:'Noch nicht abgeglichen.'}${S.tdQueue.length?` · ${S.tdQueue.length} wartet aufs Abhaken`:''}</p>
+      <div class="row" style="margin:0"><button class="btn go sm" id="td-sync">Jetzt abgleichen</button><button class="btn ghost sm" id="td-off">Trennen</button></div></div>`
+    :`<div class="card"><p>Dann zeigt „Jetzt“ deine wichtigste Todoist-Aufgabe von heute. „Erledigt“ hakt sie direkt in Todoist ab.</p>
+      <ol class="ground" style="margin-bottom:12px"><li>Todoist öffnen → Einstellungen → Integrationen → Entwickler</li><li>API-Token kopieren</li><li>Hier einfügen und verbinden</li></ol>
+      <form class="add" id="f-td" style="margin:0"><input type="password" id="in-td" placeholder="API-Token" aria-label="Todoist API-Token" autocomplete="off"><button class="btn go">Verbinden</button></form></div>`}
+
     <h2 class="sh">Einstellungen</h2>
     <div class="set"><p>Design<small>Automatisch folgt deinem Handy</small></p><select id="s-theme"><option value="auto">Automatisch</option><option value="light">Hell</option><option value="dark">Dunkel</option></select></div>
     <div class="set"><p>Reizarm<small>Ruhige Farben, kein Konfetti, kaum Vibration</small></p><input type="checkbox" class="sw" id="s-calm" ${S.set.calm?'checked':''}></div>
@@ -608,6 +779,9 @@ function renderMore(){
   $('s-exp').onclick=exportData;
   $('s-imp').onclick=()=>{if(importSure){const d=importSure;importSure=null;S=migrate(d);save();applySet();syncAlarms();renderAll();toast('Sicherung geladen')}else $('in-file').click()};
   $('s-tour').onclick=()=>tour(0);
+  if($('f-td'))$('f-td').onsubmit=e=>{e.preventDefault();const v=$('in-td').value.trim();if(!v)return;tdToken=v;try{localStorage.setItem(TDK,v)}catch(x){}S.td={last:0,err:''};S.curManual=false;renderMore();tdSync(true)};
+  if($('td-sync'))$('td-sync').onclick=()=>tdSync(true);
+  if($('td-off'))$('td-off').onclick=()=>{tdToken='';try{localStorage.removeItem(TDK)}catch(x){}S.tasks=S.tasks.filter(t=>!t.tid||t.done);S.tdQueue=[];S.td={last:0,err:''};if(!S.tasks.find(t=>t.id===S.cur&&avail(t))){const b=bestTask();S.cur=b?b.id:null}save();renderAll();renderMore();toast('Todoist getrennt')};
   $('s-reset').onclick=()=>{if(resetSure){resetSure=false;S.tasks.forEach(t=>unsched('t-'+t.id));S.routines.forEach(r=>unsched('r-'+r.id));const d=seed();S={...d,tasks:[],dump:[],pts:0,log:[],mood:{},streak:{last:'',n:0,grace:''},cur:null,onboarded:true,routines:d.routines,set:S.set};save();renderAll();toast('Alles zurückgesetzt')}else{resetSure=true;renderMore()}};
   $('f-rw').onsubmit=e=>{e.preventDefault();const v=$('in-rw').value.trim(),c=Math.max(1,+$('in-rwc').value||25);if(!v)return;S.rewards.push({id:uid(),t:v,c});save();renderMore()};
   $('l-rw').onclick=e=>{const li=e.target.closest('[data-w]'),a=e.target.dataset.a;if(!li||!a)return;const idx=S.rewards.findIndex(r=>r.id===li.dataset.w),r=S.rewards[idx];
@@ -647,7 +821,7 @@ function sos(){
 $('ov').onclick=e=>{if(e.target.id==='ov'&&S.onboarded)closeOv()};
 const TOUR=[
   ['Eine Sache auf einmal.','„Jetzt“ zeigt dir nur eine Aufgabe und ihren nächsten Mini-Schritt. Der Rest wartet.'],
-  ['Der rote Kreis ist deine Zeit.','Er schrumpft, während die Zeit läuft. Keine Lust? Stell 2 Minuten. Danach darfst du aufhören.'],
+  ['Ein Knopf: 25 Minuten Fokus.','Danach 5 Minuten Pause. Spross in der Mitte wächst, während du dranbleibst. Jede Runde wird ein Punkt.'],
   ['Alles andere hat einen Platz.','„Kopf leeren“ für Gedanken, „Routinen“ für morgens, abends und vor der Tür. Für Erledigtes gibt’s Funken.']
 ];
 function tour(i){
@@ -670,10 +844,11 @@ function route(){
 }
 window.ffBack=()=>{if(!$('ov').hidden){if(S.onboarded)closeOv();return true}const v=location.hash.slice(1)||'jetzt';if(v!=='jetzt'){location.hash='jetzt';return true}return false};
 window.addEventListener('hashchange',route);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){newDay();save();renderAll()}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){newDay();save();renderAll();if(Date.now()-(S.td.last||0)>120000)tdSync()}});
 applySet();renderAll();route();
-if(FF){syncAlarms();try{FF.setWarn(S.set.warn)}catch(e){}if(S.timer.end&&S.timer.end>Date.now())FF.startTimer(S.timer.end,S.timer.dur,curTitle())}
+if(FF){syncAlarms();try{FF.setWarn(S.set.warn)}catch(e){}if(S.timer.end&&S.timer.end>Date.now())FF.startTimer(S.timer.end,S.timer.dur,isBreak()?BREAK_T:curTitle())}
 if(!S.onboarded)tour(0);
+tdSync();
 if(!FF&&'serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 </script>

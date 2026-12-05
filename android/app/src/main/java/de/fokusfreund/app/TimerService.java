@@ -67,7 +67,7 @@ public class TimerService extends Service {
                 .setSmallIcon(R.drawable.ic_stat)
                 .setColor(0xFFFF5A36)
                 .setContentTitle(title)
-                .setContentText("Fokuszeit läuft · noch " + mins + " min")
+                .setContentText((title.startsWith("Pause") ? "Pause läuft" : "Fokuszeit läuft") + " · noch " + mins + " min")
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
                 .setShowWhen(true)
@@ -78,7 +78,7 @@ public class TimerService extends Service {
         if (Build.VERSION.SDK_INT >= 36) {
             Notification.ProgressStyle ps = new Notification.ProgressStyle()
                     .setStyledByProgress(false)
-                    .addProgressSegment(new Notification.ProgressStyle.Segment(100).setColor(0xFFFF5A36))
+                    .addProgressSegment(new Notification.ProgressStyle.Segment(100).setColor(title.startsWith("Pause") ? 0xFF6D5CE8 : 0xFFFF5A36))
                     .setProgress(pct);
             b.setStyle(ps);
             b.setShortCriticalText(mins <= 1 ? "<1 min" : mins + " min");
