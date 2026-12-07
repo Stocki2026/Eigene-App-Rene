@@ -1,0 +1,45 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'de.stockrahm.glyphstudio'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'de.stockrahm.glyphstudio'
+        minSdk 34
+        targetSdk 35
+        versionCode((System.getenv('GITHUB_RUN_NUMBER') ?: '1') as int)
+        versionName "1.0." + (System.getenv('GITHUB_RUN_NUMBER') ?: '0')
+    }
+
+    signingConfigs {
+        // Fester Schluessel, damit sich neue Versionen ueber die alte installieren lassen
+        fixed {
+            storeFile file('glyphstudio.keystore')
+            storePassword 'glyphstudio'
+            keyAlias 'glyphstudio'
+            keyPassword 'glyphstudio'
+        }
+    }
+
+    buildTypes {
+        debug {
+            signingConfig signingConfigs.fixed
+        }
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.fixed
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation files('libs/glyph-matrix-sdk-2.0.aar')
+}
