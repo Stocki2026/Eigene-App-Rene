@@ -299,7 +299,7 @@ function seed(){
     rDone:{day:day(),ids:{}},
     pts:42,streak:{last:day(addDays(-1)),n:4,grace:''},
     timer:{phase:'focus',fdur:25*60,dur:25*60,end:null,left:25*60},
-    td:{last:0,err:''},tdQueue:[],curManual:false,
+    td:{last:0,err:''},tdQueue:[],tdOut:[],curManual:false,
     rewards:[{id:uid(),t:'Eine Serienfolge',c:30},{id:uid(),t:'Lieblingssnack',c:20},{id:uid(),t:'Eine Stunde zocken ohne schlechtes Gewissen',c:60}],
     mood:{[day(addDays(-1))]:'mid',[day(addDays(-2))]:'low',[day(addDays(-3))]:'high'},
     log:ex,
@@ -309,7 +309,7 @@ function seed(){
 }
 function migrate(s){
   const d=seed();
-  for(const k of ['rewards','mood','log','set','routines','dump','timer','rDone','td','tdQueue'])if(s[k]==null)s[k]=d[k];
+  for(const k of ['rewards','mood','log','set','routines','dump','timer','rDone','td','tdQueue','tdOut'])if(s[k]==null)s[k]=d[k];
   if(s.log===d.log)s.log=[];if(s.mood===d.mood)s.mood={};
   s.set={...d.set,...s.set};
   if(!s.routines.find(r=>r.id==='t'))s.routines.push(d.routines[2]);
@@ -362,9 +362,10 @@ function http(method,url,body){
   });
 }
 const okSt=st=>st>=200&&st<300;
+const hasJetzt=x=>(x.labels||[]).some(l=>String(l).toLowerCase()==='jetzt');
 function tdCmp(a,b){
   const d=x=>x.due?(x.due.datetime||x.due.date||''):'9999';
-  return (b.priority||1)-(a.priority||1)||(d(a)<d(b)?-1:d(a)>d(b)?1:0)||(a.day_order??0)-(b.day_order??0)||(a.child_order??0)-(b.child_order??0);
+  return (hasJetzt(a)?0:1)-(hasJetzt(b)?0:1)||(b.priority||1)-(a.priority||1)||(d(a)<d(b)?-1:d(a)>d(b)?1:0)||(a.day_order??0)-(b.day_order??0)||(a.child_order??0)-(b.child_order??0);
 }
 function tdMerge(list){
   list=list.filter(x=>!x.checked&&!x.is_deleted).sort(tdCmp);
@@ -374,15 +375,40 @@ function tdMerge(list){
     if(S.tdQueue.includes(id))return;
     let t=S.tasks.find(y=>y.tid===id);
     if(!t){t={id:'td-'+id,tid:id,energy:'mid',repeat:'none',steps:[]};S.tasks.push(t)}
-    t.title=x.content;t.done=false;t.doneAt=null;t.hideUntil=null;t.trank=i;t.tprio=x.priority||1;
+    t.title=x.content;t.done=false;t.doneAt=null;t.hideUntil=null;t.trank=i;t.tprio=x.priority||1;t.tlabels=x.labels||[];
   });
   S.tasks=S.tasks.filter(t=>!t.tid||t.done||seen.has(t.tid));
   const cur=S.tasks.find(t=>t.id===S.cur&&avail(t));
   if(!cur||(!S.curManual&&!S.timer.end)){const b=bestTask();S.cur=b?b.id:null}
+  // Der Assistent kann eine Aufgabe in Todoist mit dem Label „jetzt“ markieren: die kommt dann einmal nach vorn.
+  const j=list.find(hasJetzt),jt=j&&S.tasks.find(t=>t.tid===String(j.id)&&avail(t));
+  if(jt&&S.tdJetzt!==jt.tid&&!S.timer.end){S.cur=jt.id;S.curManual=false;S.tdJetzt=jt.tid}
+}
+/* Fokus-Runden nach Todoist melden, damit Briefing und Feierabend-Check sie sehen:
+   Kommentar an der Aufgabe + Label „fokusfreund“. Ohne Netz in S.tdOut gepuffert. */
+const TD_LABEL='fokusfreund';
+async function tdSend(op){
+  if(op.k==='c')return http('POST',TD+'comments',{task_id:op.id,content:op.c});
+  const t=S.tasks.find(x=>x.tid===op.id),labs=(t&&t.tlabels)||[];
+  if(labs.includes(TD_LABEL))return {status:200};
+  const r=await http('POST',TD+'tasks/'+encodeURIComponent(op.id),{labels:[...labs,TD_LABEL]});
+  if(okSt(r.status)&&t)t.tlabels=[...labs,TD_LABEL];
+  return r;
+}
+async function tdFlushOut(){
+  for(const op of S.tdOut.slice()){const r=await tdSend(op);if(okSt(r.status)||r.status===404)S.tdOut=S.tdOut.filter(x=>x!==op);else break}
+  save();
+}
+function tdRound(t,mins){
+  if(!tdToken||!t||!t.tid)return;
+  const d=new Date(),hm=`${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  S.tdOut.push({k:'c',id:t.tid,c:`Fokusfreund: Fokus-Runde ${mins} Min geschafft (${day()} ${hm})`},{k:'l',id:t.tid});
+  save();if(!tdBusy)tdFlushOut();
 }
 async function tdSync(say){
   if(!tdToken||tdBusy)return;tdBusy=true;
   try{
+    await tdFlushOut();
     for(const id of S.tdQueue.slice()){const r=await http('POST',TD+'tasks/'+encodeURIComponent(id)+'/close');if(okSt(r.status)||r.status===404)S.tdQueue=S.tdQueue.filter(x=>x!==id);else break}
     let all=[],cursor=null,n=0;
     do{
@@ -548,6 +574,7 @@ function ring(){
   warned={};sad=false;
   if(!FF){vib([300,150,300,150,300]);beep()}
   logIt('f',{n:mins});
+  tdRound(S.tasks.find(x=>x.id===S.cur&&x.tid),mins);
   startBreak(was);
   reward(2,'Fokus-Runde geschafft!');renderNow();
   const t=S.tasks.find(x=>x.id===S.cur&&avail(x));
@@ -755,7 +782,7 @@ function renderMore(){
     <form class="add" id="f-rw" style="margin-top:10px"><input type="text" id="in-rw" placeholder="Neue Belohnung" aria-label="Neue Belohnung" autocomplete="off"><input type="number" id="in-rwc" value="25" min="1" max="999" aria-label="Kosten in Funken" style="width:6.5em;flex:none"><button class="btn go">Hinzufügen</button></form>
 
     <h2 class="sh">Todoist</h2>
-    ${tdToken?`<div class="card"><p style="margin:0 0 4px;color:var(--ink);font-weight:700">Verbunden</p><p>${S.td.err?esc(S.td.err):S.td.last?`${(n=>`${n} offene Aufgabe${n===1?'':'n'}`)(S.tasks.filter(t=>t.tid&&avail(t)).length)} für heute · abgeglichen ${new Date(S.td.last).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})}`:'Noch nicht abgeglichen.'}${S.tdQueue.length?` · ${S.tdQueue.length} wartet aufs Abhaken`:''}</p>
+    ${tdToken?`<div class="card"><p style="margin:0 0 4px;color:var(--ink);font-weight:700">Verbunden</p><p>${S.td.err?esc(S.td.err):S.td.last?`${(n=>`${n} offene Aufgabe${n===1?'':'n'}`)(S.tasks.filter(t=>t.tid&&avail(t)).length)} für heute · abgeglichen ${new Date(S.td.last).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})}`:'Noch nicht abgeglichen.'}${S.tdQueue.length+S.tdOut.length?` · ${S.tdQueue.length+S.tdOut.length} Meldung${S.tdQueue.length+S.tdOut.length===1?'':'en'} warten aufs Senden`:''}</p><p style="font-size:15px">Fertige Fokus-Runden landen als Kommentar an der Aufgabe (Label „fokusfreund“). Eine Aufgabe mit dem Label „jetzt“ kommt in „Jetzt dran“ nach vorn.</p>
       <div class="row" style="margin:0"><button class="btn go sm" id="td-sync">Jetzt abgleichen</button><button class="btn ghost sm" id="td-off">Trennen</button></div></div>`
     :`<div class="card"><p>Dann zeigt „Jetzt“ deine wichtigste Todoist-Aufgabe von heute. „Erledigt“ hakt sie direkt in Todoist ab.</p>
       <ol class="ground" style="margin-bottom:12px"><li>Todoist öffnen → Einstellungen → Integrationen → Entwickler</li><li>API-Token kopieren</li><li>Hier einfügen und verbinden</li></ol>
@@ -781,7 +808,7 @@ function renderMore(){
   $('s-tour').onclick=()=>tour(0);
   if($('f-td'))$('f-td').onsubmit=e=>{e.preventDefault();const v=$('in-td').value.trim();if(!v)return;tdToken=v;try{localStorage.setItem(TDK,v)}catch(x){}S.td={last:0,err:''};S.curManual=false;renderMore();tdSync(true)};
   if($('td-sync'))$('td-sync').onclick=()=>tdSync(true);
-  if($('td-off'))$('td-off').onclick=()=>{tdToken='';try{localStorage.removeItem(TDK)}catch(x){}S.tasks=S.tasks.filter(t=>!t.tid||t.done);S.tdQueue=[];S.td={last:0,err:''};if(!S.tasks.find(t=>t.id===S.cur&&avail(t))){const b=bestTask();S.cur=b?b.id:null}save();renderAll();renderMore();toast('Todoist getrennt')};
+  if($('td-off'))$('td-off').onclick=()=>{tdToken='';try{localStorage.removeItem(TDK)}catch(x){}S.tasks=S.tasks.filter(t=>!t.tid||t.done);S.tdQueue=[];S.tdOut=[];S.td={last:0,err:''};if(!S.tasks.find(t=>t.id===S.cur&&avail(t))){const b=bestTask();S.cur=b?b.id:null}save();renderAll();renderMore();toast('Todoist getrennt')};
   $('s-reset').onclick=()=>{if(resetSure){resetSure=false;S.tasks.forEach(t=>unsched('t-'+t.id));S.routines.forEach(r=>unsched('r-'+r.id));const d=seed();S={...d,tasks:[],dump:[],pts:0,log:[],mood:{},streak:{last:'',n:0,grace:''},cur:null,onboarded:true,routines:d.routines,set:S.set};save();renderAll();toast('Alles zurückgesetzt')}else{resetSure=true;renderMore()}};
   $('f-rw').onsubmit=e=>{e.preventDefault();const v=$('in-rw').value.trim(),c=Math.max(1,+$('in-rwc').value||25);if(!v)return;S.rewards.push({id:uid(),t:v,c});save();renderMore()};
   $('l-rw').onclick=e=>{const li=e.target.closest('[data-w]'),a=e.target.dataset.a;if(!li||!a)return;const idx=S.rewards.findIndex(r=>r.id===li.dataset.w),r=S.rewards[idx];

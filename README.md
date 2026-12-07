@@ -28,6 +28,8 @@ Optimiert für das **Nothing Phone (3a)**, läuft aber auf jedem Android ab 8.0.
 
 **Todoist** – unter *Rückblick → Todoist* den persönlichen API-Token einfügen (Todoist → Einstellungen → Integrationen → Entwickler). Der Token bleibt nur auf dem Gerät und ist nicht in der Sicherung.
 
+**Verbindung zum Assistenten (über Todoist):** Jede fertige Fokus-Runde wird als Kommentar an der Todoist-Aufgabe gespeichert und die Aufgabe bekommt das Label `fokusfreund`. So sehen Morgen-Briefing und Feierabend-Check, woran gearbeitet wurde. Umgekehrt: Eine Aufgabe mit dem Label `jetzt` kommt in „Jetzt dran“ nach vorn.
+
 **Einstellungen** – Hell/Dunkel/Automatisch, Reizarm-Modus, Schriftgröße, Sicherung speichern/laden
 
 ## Nothing Phone (3a)
