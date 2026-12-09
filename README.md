@@ -21,7 +21,7 @@ Eigene Leuchtmuster für die Glyphs des **Nothing Phone (3a) / (3a) Pro**.
 2. Installation aus unbekannten Quellen für den Browser erlauben.
 3. In der App: Benachrichtigungszugriff freigeben, Benachrichtigungen erlauben, Akku-Optimierung ausnehmen.
 
-Jeder Push auf `main` baut automatisch eine neue APK (GitHub Actions). Alle Versionen sind mit demselben Schlüssel signiert, Updates lassen sich also einfach drüber installieren.
+Jeder Push auf den Branch `glyph-studio` baut automatisch eine neue APK (GitHub Actions). Alle Versionen sind mit demselben Schlüssel signiert, Updates lassen sich also einfach drüber installieren.
 
 ### Falls die Glyphs nicht reagieren
 

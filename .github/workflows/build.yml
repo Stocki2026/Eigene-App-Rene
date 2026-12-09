@@ -2,7 +2,7 @@ name: APK bauen
 
 on:
   push:
-    branches: [ main ]
+    branches: [ glyph-studio ]
   workflow_dispatch:
 
 permissions:
@@ -41,10 +41,10 @@ jobs:
       - name: Release mit APK veröffentlichen
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.${{ github.run_number }}
+          tag_name: glyph-studio-v1.0.${{ github.run_number }}
           name: Glyph Studio 1.0.${{ github.run_number }}
           body: |
             Zum Installieren die APK unten auf dem Nothing Phone herunterladen und öffnen.
             Updates lassen sich direkt über die alte Version installieren.
           files: out/*.apk
-          make_latest: true
+          make_latest: false
